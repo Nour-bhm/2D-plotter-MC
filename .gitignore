@@ -1,7 +1,9 @@
+
 .venv/
 __pycache__/
-
 *.pyc
+
+.pio/
 
 final.gcode
 input.bmp
@@ -9,4 +11,8 @@ input.png
 output.svg
 
 .env
+.env.*
+
 .vscode/
+
+future_features/

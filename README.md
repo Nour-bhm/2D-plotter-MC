@@ -46,11 +46,10 @@ The project currently provides a web interface where users can upload an image a
 - [x] Image upload interface
 - [x] Image-to-SVG conversion
 - [x] SVG-to-G-code conversion
-- [ ] ESP32-C3 firmware
+- [x] ESP32-C3 firmware
 - [ ] Stepper motor control
 - [ ] Pen lift servo control
 - [ ] USB serial communication
-- [ ] Wi-Fi control
 
 ## Project Status
 

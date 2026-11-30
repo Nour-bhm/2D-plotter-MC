@@ -1,21 +1,28 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CNC Control Panel</title>
+    <title>Mini 2D Plotter</title>
+
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
         body {
             background-color: #030435;
-            color: #89CFF0; 
+            color: #89CFF0;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             display: flex;
-            flex-direction: column;
             align-items: center;
             justify-content: center;
-            height: 100vh;
+            min-height: 100vh;
             margin: 0;
+            padding: 20px;
         }
+
         .card {
             background: #1e1e1e;
             padding: 2.5rem;
@@ -23,24 +30,38 @@
             box-shadow: 0 15px 35px rgba(0,0,0,0.6);
             border: 1px solid #333;
             text-align: center;
-            width: 350px;
+            width: 100%;
+            max-width: 400px;
         }
-        input[type="file"] { display: none; }
+
+        h1 {
+            font-size: 1.5rem;
+            margin-top: 0;
+            margin-bottom: 25px;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
         .custom-file-upload {
             border: 2px dashed #89CFF0;
-            display: inline-block;
-            padding: 30px;
+            display: block;
+            padding: 30px 15px;
             cursor: pointer;
             border-radius: 12px;
             margin-bottom: 1.5rem;
             transition: all 0.3s ease;
             font-weight: 500;
-            width: 80%;
+            width: 100%;
+            overflow-wrap: anywhere;
         }
-        .custom-file-upload:hover { 
-            background: rgba(137, 207, 240, 0.1); 
+
+        .custom-file-upload:hover {
+            background: rgba(137, 207, 240, 0.1);
             border-color: #b2e2f7;
         }
+
         button {
             background: #89CFF0;
             color: #121212;
@@ -50,22 +71,37 @@
             border-radius: 8px;
             cursor: pointer;
             width: 100%;
-            font-size: 1.1rem;
+            font-size: 1rem;
+            margin-top: 10px;
             transition: transform 0.2s;
         }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+        }
+
         button:disabled {
             background: #444;
+            color: #aaa;
             cursor: not-allowed;
         }
-        .status { 
-            margin-top: 1.2rem; 
-            font-size: 0.85rem; 
-            color: #89CFF0; 
-            letter-spacing: 1px;
-            font-weight: bold;
+
+        #startBtn {
+            display: none;
+            background: #70d69b;
         }
+
+        .status {
+            margin-top: 1.5rem;
+            font-size: 0.9rem;
+            color: #89CFF0;
+            font-weight: bold;
+            min-height: 22px;
+            overflow-wrap: anywhere;
+        }
+
         .spinner {
-            display: none; 
+            display: none;
             width: 40px;
             height: 40px;
             margin: 20px auto;
@@ -74,48 +110,152 @@
             border-radius: 50%;
             animation: spin 1s linear infinite;
         }
+
         @keyframes spin {
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
     </style>
 </head>
+
 <body>
     <div class="card">
-        <form id="uploadForm" action="/upload" method="post" enctype="multipart/form-data">
-            <label class="custom-file-upload" id="dropZone">
-                <input type="file" id="fileInput" name="file" accept="image/*" required>
-                <span id="fileName">CHOOSE AN IMAGE </span>
-            </label>
-            <div id="loader" class="spinner"></div>
-            <button type="submit" id="submitBtn">START DRAWING</button>
-        </form>
-        <div class="status" id="statusText">STATUS: READY TO PRINT</div>
-    </div>
-    <script>
-        const fileInput = document.getElementById('fileInput');
-        const fileNameText = document.getElementById('fileName');
-        const uploadForm = document.getElementById('uploadForm');
-        const statusText = document.getElementById('statusText');
-        const submitBtn = document.getElementById('submitBtn');
-        const loader = document.getElementById('loader');
 
-        fileInput.addEventListener('change', function() {
-            if (this.files && this.files[0]) {
-                fileNameText.innerText = "FILE: " + this.files[0].name;
-                statusText.innerText = "STATUS: IMAGE LOADED";
-                statusText.style.color = "#89CFF0";
+        <h1>MINI 2D PLOTTER</h1>
+
+        <form id="uploadForm" enctype="multipart/form-data">
+
+            <label class="custom-file-upload" for="fileInput">
+                <input
+                    type="file"
+                    id="fileInput"
+                    name="file"
+                    accept="image/*"
+                    required
+                >
+                <span id="fileName">CHOOSE AN IMAGE</span>
+            </label>
+
+            <button type="submit" id="prepareBtn">
+                PREPARE DRAWING
+            </button>
+
+        </form>
+
+        <button type="button" id="startBtn">
+            START DRAWING
+        </button>
+
+        <div id="loader" class="spinner"></div>
+
+        <div class="status" id="statusText">
+            STATUS: READY
+        </div>
+
+    </div>
+
+    <script>
+        const fileInput = document.getElementById("fileInput");
+        const fileNameText = document.getElementById("fileName");
+        const uploadForm = document.getElementById("uploadForm");
+        const statusText = document.getElementById("statusText");
+        const prepareBtn = document.getElementById("prepareBtn");
+        const startBtn = document.getElementById("startBtn");
+        const loader = document.getElementById("loader");
+
+        function setLoading(isLoading, message) {
+            loader.style.display = isLoading ? "block" : "none";
+            prepareBtn.disabled = isLoading;
+            startBtn.disabled = isLoading;
+            statusText.innerText = message;
+        }
+
+        async function readResponse(response) {
+            const text = await response.text();
+
+            try {
+                return JSON.parse(text);
+            } catch {
+                throw new Error("The server returned an unexpected response.");
+            }
+        }
+
+        fileInput.addEventListener("change", function () {
+            if (this.files && this.files.length > 0) {
+                fileNameText.innerText = this.files[0].name;
+                statusText.innerText = "STATUS: IMAGE SELECTED";
+                startBtn.style.display = "none";
+            } else {
+                fileNameText.innerText = "CHOOSE AN IMAGE";
             }
         });
 
-        uploadForm.addEventListener('submit', function() {
-            submitBtn.disabled = true; 
-            submitBtn.innerText = "PROCESSING...";
-            loader.style.display = "block"; 
-            statusText.innerText = "STATUS: GENERATING G-CODE...";
-            statusText.style.color = "#FFD700"; 
+        uploadForm.addEventListener("submit", async function (event) {
+            event.preventDefault();
+
+            if (!fileInput.files || fileInput.files.length === 0) {
+                statusText.innerText = "PLEASE CHOOSE AN IMAGE FIRST";
+                return;
+            }
+
+            startBtn.style.display = "none";
+            setLoading(true, "PREPARING YOUR DRAWING...");
+
+            try {
+                const formData = new FormData(uploadForm);
+
+                const response = await fetch("/upload", {
+                    method: "POST",
+                    body: formData
+                });
+
+                const result = await readResponse(response);
+
+                if (!response.ok || !result.success) {
+                    throw new Error(result.message || "Could not prepare the drawing.");
+                }
+
+                statusText.innerText = result.message;
+                startBtn.style.display = "block";
+
+            } catch (error) {
+                statusText.innerText = error.message;
+                startBtn.style.display = "none";
+
+            } finally {
+                setLoading(false, statusText.innerText);
+            }
+        });
+
+        startBtn.addEventListener("click", async function () {
+            const confirmed = confirm("Are you ready to start drawing?");
+
+            if (!confirmed) {
+                return;
+            }
+
+            setLoading(true, "SENDING DRAWING TO PLOTTER...");
+
+            try {
+                const response = await fetch("/send", {
+                    method: "POST"
+                });
+
+                const result = await readResponse(response);
+
+                if (!response.ok || !result.success) {
+                    throw new Error(result.message || "Could not start the drawing.");
+                }
+
+                statusText.innerText = result.message;
+
+            } catch (error) {
+                statusText.innerText = error.message;
+
+            } finally {
+                setLoading(false, statusText.innerText);
+            }
         });
     </script>
-
 </body>
 </html>
